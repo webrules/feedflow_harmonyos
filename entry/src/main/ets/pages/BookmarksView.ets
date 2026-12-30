@@ -1,4 +1,5 @@
 import { Thread, IForumService, BookmarkEntry, ThreadDetailParam } from '../model/Models';
+import { ListDataSource } from '../model/ListDataSource';
 import { DatabaseManager } from '../database/DatabaseManager';
 import { ForumManager } from '../model/ForumManager';
 import { AvatarView } from '../components/AvatarView';
@@ -7,7 +8,7 @@ import { AppSettings, L } from '../services/AppSettings';
 @Component
 export struct BookmarksView {
   @Consume('pathStack') pathStack: NavPathStack;
-  @State bookmarks: BookmarkEntry[] = [];
+  private bookmarks: ListDataSource<BookmarkEntry> = new ListDataSource<BookmarkEntry>();
   @State isLoading: boolean = true;
   
   aboutToAppear() {
@@ -18,7 +19,7 @@ export struct BookmarksView {
     this.isLoading = true;
     try {
       const db = DatabaseManager.getInstance();
-      this.bookmarks = await db.getBookmarkedThreads();
+      this.bookmarks.replaceAll(await db.getBookmarkedThreads());
     } catch (e) {
       console.error('[Bookmarks] Load failed', e);
     }
@@ -78,7 +79,7 @@ export struct BookmarksView {
           .width('100%')
           .layoutWeight(1)
           .justifyContent(FlexAlign.Center)
-        } else if (this.bookmarks.length === 0) {
+        } else if (this.bookmarks.totalCount() === 0) {
           // Empty State
           Column({ space: 16 }) {
             Text("📑")
@@ -94,7 +95,7 @@ export struct BookmarksView {
         } else {
           // Bookmark List
           List() {
-            ForEach(this.bookmarks, (item: BookmarkEntry) => {
+            LazyForEach(this.bookmarks, (item: BookmarkEntry) => {
               ListItem() {
                 this.BookmarkRow(item.thread, item.serviceId)
               }

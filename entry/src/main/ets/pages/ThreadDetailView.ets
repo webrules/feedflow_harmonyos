@@ -1,4 +1,5 @@
 import { Comment, IForumService, Thread, User, ThreadDetailResult, ImageViewerParam, AISummaryParam } from '../model/Models';
+import { ListDataSource } from '../model/ListDataSource';
 import { AvatarView } from '../components/AvatarView';
 import { DatabaseManager } from '../database/DatabaseManager';
 import promptAction from '@ohos.promptAction';
@@ -11,7 +12,7 @@ export struct ThreadDetailView {
   @Prop thread: Thread; // Passed from S003
   
   @State fullThread: Thread | null = null;
-  @State comments: Comment[] = [];
+  private comments: ListDataSource<Comment> = new ListDataSource<Comment>();
   @State isLoading: boolean = true;
   @State replyText: string = "";
   @State page: number = 1;
@@ -32,7 +33,7 @@ export struct ThreadDetailView {
     const cached: ThreadDetailResult | null = await db.getThreadDetail(this.thread.id);
     if (cached) {
         this.fullThread = cached.thread;
-        this.comments = cached.comments;
+        this.comments.replaceAll(cached.comments);
         this.totalPages = cached.totalPages;
         this.isLocal = true;
         this.isLoading = false;
@@ -59,7 +60,7 @@ export struct ThreadDetailView {
        try {
          const result: ThreadDetailResult = await this.service.fetchThreadDetail(this.thread.id, 1);
          this.fullThread = result.thread;
-         this.comments = result.comments;
+         this.comments.replaceAll(result.comments);
          this.totalPages = result.totalPages;
          this.isLocal = false; // Fresh data
          
@@ -116,7 +117,7 @@ export struct ThreadDetailView {
                        this.MainPostBuilder()
                     }
 
-                    ForEach(this.comments, (comment: Comment) => {
+                    LazyForEach(this.comments, (comment: Comment) => {
                        ListItem() {
                           this.CommentRowBuilder(comment)
                        }
@@ -144,7 +145,7 @@ export struct ThreadDetailView {
                               try {
                                   const result = await this.service.fetchThreadDetail(this.thread.id, this.page);
                                   if (result.comments.length > 0) {
-                                      this.comments = this.comments.concat(result.comments);
+                                      this.comments.append(result.comments);
                                   } else {
                                       console.info('[S004] No more comments.');
                                   }
@@ -442,7 +443,7 @@ export struct ThreadDetailView {
                              
                              // Auto-scroll to the bottom
                              setTimeout(() => {
-                                 this.scroller.scrollToIndex(this.comments.length + 1);
+                                 this.scroller.scrollToIndex(this.comments.totalCount() + 1);
                              }, 800); // Increased delay for network refresh
                          } else {
                              promptAction.showToast({ message: L('reply_failed'), duration: 3000 });
